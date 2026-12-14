@@ -154,7 +154,7 @@ globalThis.Workshop = (() => {
     hut: {price:26, era:2, limit:5, detail:'搭建一座符合當代技術的住宅'},
     rain: {price:200, era:6, science:1300, limit:2, detail:'立即降下淨化雨，降低積碳並修復生命力'},
     capture: {price:350, era:7, limit:1, detail:'立即召喚碳捕捉雲朵，維持 120 秒'},
-    blueprint: {price:850, era:7, limit:1, detail:'將一座工廠轉換為潔淨設施，每批只供應一張'},
+    blueprint: {price:500, era:6, limit:1, detail:'將一座工廠轉換為潔淨設施，每批只供應一張'},
     park: {price:750, era:7, limit:1, detail:'建立生態公園並增加碳匯'},
     rare: {price:55, era:1, limit:1, detail:'依地貌孵出帶有星光的當地動物'},
     'terrain:marsh': {price:38, era:2, limit:1, detail:'永久解鎖蘆葦濕地，可作為農田水源'},
