@@ -259,6 +259,9 @@ dialog input[type=range] { width: 100%; accent-color: var(--accent); margin: .5r
 .slot-delete { min-width: 3.1rem; font-size: .84rem; }
 .setting-label { display: flex; justify-content: space-between; gap: .5rem; margin-top: .6rem; }
 .setting-label output { color: var(--soft); font-variant-numeric: tabular-nums; }
+.performance-setting { align-items: center; margin-top: 1rem; cursor: pointer; }
+.performance-setting input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
+.performance-help { margin: .3rem 0 0; font-size: .88rem; }
 .theme-buttons { display: flex; gap: .5rem; margin-top: .45rem; }
 .ending-mark { font-size: 2.15rem; color: var(--gold); }
 .ending-stats { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 1rem 0; }

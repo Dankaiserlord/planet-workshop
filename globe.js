@@ -11,7 +11,8 @@ globalThis.Globe = (() => {
     const v=(dx,dy)=>vertex((x+dx)/COLS,(y+dy)/ROWS);
     const parts=[];
     for(let a=0;a<4;a++)for(let b=0;b<3;b++)parts.push([v(a/4,b/3),v((a+1)/4,b/3),v((a+1)/4,(b+1)/3),v(a/4,(b+1)/3)]);
-    return {center:v(.5,.5),parts,outline:[v(0,0),v(.33,0),v(.67,0),v(1,0),v(1,.5),v(1,1),v(.67,1),v(.33,1),v(0,1),v(0,.5)]};
+    const outline=[v(0,0),v(.33,0),v(.67,0),v(1,0),v(1,.5),v(1,1),v(.67,1),v(.33,1),v(0,1),v(0,.5)];
+    return {center:v(.5,.5),parts,outline,simpleParts:[outline]};
   });
   const colors=Object.fromEntries(Object.entries(LAND).map(([key,[,,hex]])=>[key,[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))]));
   const shade=(rgb,k)=>'rgb('+rgb.map(n=>Math.round(clamp(n*k,0,255))).join(',')+')';
@@ -106,7 +107,7 @@ globalThis.Globe = (() => {
     }
     ctx.restore();
   }
-  function factory(ctx,x,y,k,type,time){
+  function factory(ctx,x,y,k,type){
     const paint={coal:'#a784a0',plastic:'#bb938a',steel:'#8999b8',cement:'#c4b1a1',refinery:'#ae7e89',
       textile:'#a89ac9',chemical:'#8bae9a',electronics:'#7c94c9'};
     ctx.save();ctx.translate(x,y);ctx.scale(k,k);
@@ -115,9 +116,11 @@ globalThis.Globe = (() => {
     ctx.fillStyle='#d4aba7';ctx.fillRect(8,-28,5,4);
     shape(ctx,[[-14,1],[-14,-10],[-6,-16],[-6,-10],[2,-16],[2,-10],[15,-10],[15,1]],paint[type]);
     ctx.fillStyle='#ffdf9d';ctx.fillRect(-11,-6,5,4);ctx.fillRect(-2,-6,5,4);
-    const rise=(time%2600)/2600;
-    ellipse(ctx,9+rise*11,-31-rise*18,3+rise*7,3+rise*4,'rgba(92,77,94,'+(1-rise)*.74+')');
     ctx.restore();
+  }
+  function smoke(ctx,x,y,k,time){
+    const rise=(time%2600)/2600;
+    ellipse(ctx,x+(9+rise*11)*k,y-(31+rise*18)*k,(3+rise*7)*k,(3+rise*4)*k,'rgba(92,77,94,'+(1-rise)*.74+')');
   }
   function hut(ctx,x,y,k,era){
     ctx.save();ctx.translate(x,y);ctx.scale(k,k);
@@ -154,6 +157,41 @@ globalThis.Globe = (() => {
       shape(ctx,[[-11,0],[-4,-12],[-1,-12],[-8,0]],era===4?'#9bd2ba':'#d9ad89');
     }
     ctx.restore();
+  }
+  const sprites=new Map();
+  const animalGlyphs=SPECIES.map(species=>species.split(' ').at(-1));
+  const sceneryBounds=[-28,-50,56,64];
+  const glyphBounds=[-24,-30,48,42];
+  function makeSprite(left,top,width,height,paint){
+    const sprite=document.createElement('canvas');
+    const resolution=3;
+    sprite.width=width*resolution;
+    sprite.height=height*resolution;
+    const ctx=sprite.getContext('2d');
+    ctx.setTransform(resolution,0,0,resolution,-left*resolution,-top*resolution);
+    paint(ctx);
+    return {sprite,left,top,width,height};
+  }
+  function drawSprite(ctx,key,x,y,k,bounds,paint,variant,size){
+    let image=sprites.get(key);
+    if(!image){
+      image=makeSprite(...bounds,source=>paint(source,0,0,1,variant,size));
+      sprites.set(key,image);
+    }
+    const {sprite,left,top,width,height}=image;
+    ctx.drawImage(sprite,x+left*k,y+top*k,width*k,height*k);
+  }
+  function drawScenery(ctx,paint,variant,x,y,k){
+    drawSprite(ctx,paint.name+':'+variant,x,y,k,sceneryBounds,paint,variant);
+  }
+  function glyph(ctx,x,y,k,text,size){
+    ctx.font=size+'px "Segoe UI Emoji", sans-serif';
+    ctx.textAlign='center';
+    ctx.fillStyle=text==='✦'?'#fff0a4':'#171747';
+    ctx.fillText(text,x,y);
+  }
+  function drawGlyph(ctx,text,size,x,y,k){
+    drawSprite(ctx,'glyph:'+size+':'+text,x,y,k,glyphBounds,glyph,text,size);
   }
   const eggPalettes={
     starlight:['#fff5de','#e3d9ff','#7475ba'],
@@ -262,18 +300,27 @@ globalThis.Globe = (() => {
     (eggPatterns[style]||eggPatterns.starlight)(ctx);
     ctx.restore();
   }
-  function mount(canvas,read,onTap,cover=false,onRotate=()=>{},onHover=()=>{}){
+  function mount(canvas,read,onTap,cover=false,onRotate=()=>{},onHover=()=>{},performanceMode=()=>false){
     const ctx=canvas.getContext('2d');
     let width=0,height=0,cx=0,cy=0,radius=0,last=0,drag=null,hover=-1,spin=false,raf=0;
+    let resolution=0;
     let factoryHits=[], animalHits=[], pulse=null, prevWorld=null, focusMotion=null, pointer=null;
     const rect=()=>canvas.getBoundingClientRect();
     function resize(){
       const box=rect();
-      const dpr=Math.min(2,devicePixelRatio||1);
+      if(box.width===width&&box.height===height)return;
       width=box.width;height=box.height;
-      canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
-      ctx.setTransform(dpr,0,0,dpr,0,0);
       cx=width/2;cy=height*.53;radius=Math.min(width*(cover?.37:.34),height*(cover?.36:.36));
+      resolution=0;
+    }
+    function setResolution(simplified){
+      const dpr=Math.min(2,devicePixelRatio||1);
+      const scale=simplified?Math.min(1,dpr*.75):dpr;
+      if(scale===resolution)return;
+      resolution=scale;
+      canvas.width=Math.max(1,Math.round(width*scale));
+      canvas.height=Math.max(1,Math.round(height*scale));
+      ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
     }
     const observer=new ResizeObserver(resize);observer.observe(canvas);
     function draw(time) {
@@ -281,6 +328,8 @@ globalThis.Globe = (() => {
       const s=read(), dt=Math.min(50,time-last);last=time;
       if(!s||!width||!height||!radius||document.hidden||canvas.closest('[hidden]'))return;
       if(prevWorld!==s){prevWorld=s;highlight(-1);pointer=null;pulse=null;}
+      const simplified=Boolean(s.planet&&drag?.moved&&performanceMode());
+      setResolution(simplified);
       if(focusMotion){
         const {world,from,to,started,i,finish}=focusMotion;
         if(world!==s)cancelFocus();
@@ -323,12 +372,15 @@ globalThis.Globe = (() => {
         const tint=base.map((n,k)=>n*(1-climate*.20)+[157,119,103][k]*climate*.20);
         const lit=.81+(p[2]*.11-p[0]*.11+p[1]*.14);
         const color=shade(tint,lit+(i%7)*.012);
-        for(const part of g.parts){
+        for(const part of simplified?g.simpleParts:g.parts){
           const polygon=clipVisible(part.map(rotate)).map(screen);
           shape(ctx,polygon,color);
-          if(polygon.length){ctx.strokeStyle=color;ctx.lineWidth=.66;ctx.stroke();}
+          if(polygon.length){
+            ctx.strokeStyle=simplified&&p[2]>.08?'#435675':color;
+            ctx.lineWidth=.66;ctx.stroke();
+          }
         }
-        if(!cover&&p[2]>.08){
+        if(!simplified&&!cover&&p[2]>.08){
           const border=clipVisible(g.outline.map(rotate)).map(screen);
           if(border.length){
             ctx.beginPath();border.forEach(([x,y],n)=>n?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
@@ -344,53 +396,45 @@ globalThis.Globe = (() => {
       visible.sort((a,b)=>b.p[1]-a.p[1]||a.p[2]-b.p[2]).forEach(({i,p})=>{
         const t=s.tiles[i], [x,y]=screen(p);
         const k=radius/230*(.52+.48*p[2]), shake=pulse?.i===i?Math.max(0,Math.sin((time-pulse.time)/170))*Math.max(0,1-(time-pulse.time)/700)*12:0;
-        const animalX=x+(t.resident&&!flooded(s,t)?7*k:0),animalY=y+6*k-shake;
-        if(!cover&&t.animal!=null)animalHits.push({i,x:animalX,y:animalY,k});
         const underwater=flooded(s,t);
+        const animalX=x+(t.resident&&!underwater?7*k:0),animalY=y+6*k-shake;
+        if(!cover&&t.animal!=null)animalHits.push({i,x:animalX,y:animalY,k});
         if(underwater){
-          if(t.animal!=null){
-            ctx.font=21*k+'px "Segoe UI Emoji", sans-serif';ctx.textAlign='center';
-            ctx.fillText(SPECIES[t.animal].split(' ').at(-1),x,y+6*k-shake);
-          }
+          if(t.animal!=null)drawGlyph(ctx,animalGlyphs[t.animal],21,animalX,animalY,k);
           return;
         }
         if(t.land==='forest'||t.land==='grove'){
           const scale=k*(.66+.34*(t.growth||.25));
-          tree(ctx,x-7*k,y-3*k,scale*.75,t.land==='grove');
-          tree(ctx,x+8*k,y+1*k,scale*.86,t.land==='grove');
-          tree(ctx,x,y+5*k,scale,t.land==='grove');
-        }else if(t.land==='mountain')mountain(ctx,x,y,k);
-        else if(['volcano','reef','marsh','desert','tundra'].includes(t.land))terrainDetail(ctx,x,y,k,t.land);
-        else if(t.land==='ocean'&&i%3===0){
+          const rare=t.land==='grove';
+          if(!simplified){
+            drawScenery(ctx,tree,rare,x-7*k,y-3*k,scale*.75);
+            drawScenery(ctx,tree,rare,x+8*k,y+1*k,scale*.86);
+          }
+          drawScenery(ctx,tree,rare,x,y+5*k,scale);
+        }else if(t.land==='mountain')drawScenery(ctx,mountain,null,x,y,k);
+        else if(!simplified&&['volcano','reef','marsh','desert','tundra'].includes(t.land))drawScenery(ctx,terrainDetail,t.land,x,y,k);
+        else if(!simplified&&t.land==='ocean'&&i%3===0){
           ctx.beginPath();ctx.moveTo(x-9*k,y);ctx.quadraticCurveTo(x,y-3*k,x+8*k,y);
           ctx.strokeStyle='#c1f6ff86';ctx.lineWidth=1.6*k;ctx.stroke();
-        }else if(t.land==='meadow'&&i%5===0){
+        }else if(!simplified&&t.land==='meadow'&&i%5===0){
           ellipse(ctx,x-6*k,y,2*k,1.5*k,'#fff4c7');
           ellipse(ctx,x+3*k,y+3*k,1.6*k,k,'#fff4c7');
         }
-        if(t.building==='hut')hut(ctx,x,y,k,s.era);
-        else if(t.building==='farm')farm(ctx,x,y,k,s.era);
+        if(t.building==='hut')drawScenery(ctx,hut,Math.max(2,s.era),x,y,k);
+        else if(t.building==='farm')drawScenery(ctx,farm,Math.max(2,s.era),x,y,k);
         else if(dirty(t.building)){
-          factory(ctx,x,y,k,t.building,time+i*200);
+          drawScenery(ctx,factory,t.building,x,y,k);
+          if(!simplified)smoke(ctx,x,y,k,time+i*200);
           if(!cover)factoryHits.push({i,x,y,k});
         }
-        else if(t.building){
-          ctx.font=24*k+'px "Segoe UI Emoji", sans-serif';ctx.textAlign='center';
-          ctx.fillText(OBJECTS[t.building][1],x,y-shake);
-        }
-        if(t.resident||t.animal!=null){
-          ctx.font=21*k+'px "Segoe UI Emoji", sans-serif';ctx.textAlign='center';
-          if(t.resident)ctx.fillText('🧑‍🌾',x-(t.animal!=null?6*k:0),y+4*k-shake);
-          if(t.animal!=null){
-            if(t.starlit){
-              ctx.fillStyle='#fff0a4';ctx.font=10*k+'px sans-serif';ctx.fillText('✦',animalX+10*k,animalY-11*k);
-              ctx.font=21*k+'px "Segoe UI Emoji", sans-serif';
-            }
-            ctx.fillText(SPECIES[t.animal].split(' ').at(-1),animalX,animalY);
-          }
+        else if(t.building)drawGlyph(ctx,OBJECTS[t.building][1],24,x,y-shake,k);
+        if(t.resident)drawGlyph(ctx,'🧑‍🌾',21,x-(t.animal!=null?6*k:0),y+4*k-shake,k);
+        if(t.animal!=null){
+          if(t.starlit&&!simplified)drawGlyph(ctx,'✦',10,animalX+10*k,animalY-11*k,k);
+          drawGlyph(ctx,animalGlyphs[t.animal],21,animalX,animalY,k);
         }
       });
-      if(s.effects.rain>0){
+      if(!simplified&&s.effects.rain>0){
         ctx.strokeStyle='#ddf7ff95';ctx.lineWidth=1.5;
         for(let i=0;i<31;i++){
           const x=cx+((i*67)%97-48)*radius/50, y=cy+((time*.13+i*39)% (radius*2))-radius;
@@ -456,7 +500,7 @@ globalThis.Globe = (() => {
       });
     }
     canvas.addEventListener('pointerdown',event=>{
-      if(event.button!==0||!read())return;
+      if(event.button!==0||drag||!read())return;
       if(targetAt(event).i<0)return;
       cancelFocus();
       drag={x:event.clientX,y:event.clientY,moved:false,id:event.pointerId};
@@ -481,13 +525,21 @@ globalThis.Globe = (() => {
     });
     canvas.addEventListener('pointerup',event=>{
       if(!drag||event.pointerId!==drag.id)return;
-      if(!drag.moved){
+      const {moved}=drag;
+      drag=null;
+      if(!moved){
         const destination=targetAt(event);
         highlight(destination.i);tap(destination,event.pointerType);
       }else onRotate();
-      drag=null;
     });
-    canvas.addEventListener('pointercancel',()=>{drag=null;pointer=null;highlight(-1);});
+    function cancelDrag(event){
+      if(event.pointerId!==drag?.id)return;
+      const {moved}=drag;
+      drag=null;pointer=null;highlight(-1);
+      if(moved)onRotate();
+    }
+    canvas.addEventListener('pointercancel',cancelDrag);
+    canvas.addEventListener('lostpointercapture',cancelDrag);
     canvas.addEventListener('pointerleave',event=>{
       if(event.pointerType==='touch')return;
       pointer=null;highlight(-1);canvas.style.cursor='';

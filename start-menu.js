@@ -20,7 +20,7 @@
   if(old&&read(SLOT_KEY,null)===null){
     write(SLOT_KEY,{legacy:{name:old.planetName||'舊星球紀錄',data:old,updated:Date.now()}});
   }
-  const settings={music:35,effects:55,theme:'dark',...read(SETTINGS_KEY,{})};
+  const settings={music:35,effects:55,theme:'dark',performanceMode:true,...read(SETTINGS_KEY,{})};
   const perks=()=>({balance:0,awards:{},yield:0,grove:false,rare:false,...read(CORE_KEY,{})});
   document.documentElement.dataset.theme=settings.theme;
   let state=null,slotId=null,spin=false,toastTimer=0,lastSave=0,savedLabel='尚未存檔';
@@ -134,7 +134,7 @@
     hoverTile=i;
     if(i!==touchHabitatTile)touchHabitatTile=-1;
     renderHabitat();
-  });
+  },()=>settings.performanceMode);
 
   function renderHabitat(){
     const preview=$('habitat-preview');
@@ -281,7 +281,10 @@
       '<label class="setting-label" for="music">遊戲聲音 <output id="music-out">'+settings.music+'%</output></label><input id="music" type="range" min="0" max="100" value="'+settings.music+'">'+
       '<label class="setting-label" for="effects">操作音效 <output id="effects-out">'+settings.effects+'%</output></label><input id="effects" type="range" min="0" max="100" value="'+settings.effects+'">'+
       '<div class="setting-label">遊戲畫面</div><div class="theme-buttons">'+['light','dark'].map(value=>'<button data-theme-choice="'+value+'" aria-pressed="'+(value===settings.theme)+'">'+(value==='light'?'☀ 亮色':'☾ 暗色')+'</button>').join('')+
-      '</div><div class="dialog-actions"><button class="primary" data-action="close">完成</button></div>');
+      '</div><label class="setting-label performance-setting" for="performance-mode"><span>效能模式</span>'+
+      '<input type="checkbox" id="performance-mode" aria-describedby="performance-help" '+(settings.performanceMode?'checked':'')+'></label>'+
+      '<p class="performance-help" id="performance-help">拖曳星球時簡化畫面，放手後恢復清晰。</p>'+
+      '<div class="dialog-actions"><button class="primary" data-action="close">完成</button></div>');
   }
   function buyPerk(key){
     const bank=perks(),cost=key==='rare'?3:2;
@@ -760,7 +763,13 @@
     $(id+'-out').textContent=settings[id]+'%';
     initAudio();volumes();write(SETTINGS_KEY,settings);
   });
-  document.addEventListener('change',event=>{if(event.target.id==='effects')chime('place');});
+  document.addEventListener('change',event=>{
+    if(event.target.id==='effects')chime('place');
+    if(event.target.id==='performance-mode'){
+      settings.performanceMode=event.target.checked;
+      write(SETTINGS_KEY,settings);
+    }
+  });
   dialog.addEventListener('close',()=>{mode='';last=performance.now();});
   dialog.addEventListener('cancel',event=>{
     if(mode==='delete'){event.preventDefault();slotDialog();}
