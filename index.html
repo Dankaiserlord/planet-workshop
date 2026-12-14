@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101526">
+  <title>星球製造坊 · Planet Workshop</title>
+  <link rel="stylesheet" href="start-menu.css">
+  <script defer src="world.js"></script>
+  <script defer src="globe.js"></script>
+  <script defer src="start-menu.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">◈</span><div><b>星球製造坊</b><small>PLANET WORKSHOP</small></div></div>
+    <div class="top-actions" id="top-actions" hidden>
+      <button id="save" type="button">儲存</button><button data-action="settings" type="button">設定</button><button id="home-button" type="button">主畫面</button>
+    </div>
+    <div class="top-note" id="top-note"><i></i> 本機存檔</div>
+  </header>
+  <main id="home" class="home">
+    <section class="intro">
+      <div id="intro-main">
+        <div class="eyebrow">✧　種下一個宇宙</div>
+        <h1>星球<span>製造坊</span></h1>
+        <p class="lede">從一顆星球蛋開始，種下森林、引入海洋，<br class="wide">看著小小的文明在你的掌心發芽。</p>
+        <div class="menu">
+          <button class="choice primary" data-action="new"><span class="menu-icon">✦</span><span><b>新遊戲</b><small>為你的星球命名，開始創世</small></span><span class="menu-end" aria-hidden="true">＋</span></button>
+          <button class="choice" data-action="continue"><span class="menu-icon">◷</span><span><b>繼續遊戲</b><small>回到已儲存的星球</small></span><span class="menu-end" aria-hidden="true">◌</span></button>
+          <button class="choice" data-action="settings"><span class="menu-icon">⚙</span><span><b>設定</b><small>背景音樂、操作音效與亮暗色</small></span><span class="menu-end" aria-hidden="true">⋯</span></button>
+        </div>
+      </div>
+    </section>
+    <div class="cover-scene">
+      <div class="starfield" aria-hidden="true"></div>
+      <div class="orbit orbit-back" aria-hidden="true"></div>
+      <canvas id="cover-globe" role="img" aria-label="蔚藍海洋、森林與小村落組成的立體星球"></canvas>
+      <div class="orbit orbit-front" aria-hidden="true"></div>
+      <div class="moon" aria-hidden="true">✧</div><div class="little-ghost" aria-hidden="true"><i></i><i></i><span></span></div>
+      <div class="scene-caption"><i></i> 創世之初 <span></span> 拖曳探索你的星球</div>
+    </div>
+  </main>
+  <main id="game" class="game" hidden>
+    <section class="game-main">
+      <div class="viewport" id="viewport">
+        <div class="starfield" aria-hidden="true"></div>
+        <div class="world-heading"><span class="eyebrow" id="era"></span><h1 id="planet-name"></h1><p id="objective"></p><div id="egg-reveal" class="egg-reveal" role="status" hidden></div></div>
+        <canvas id="globe" tabindex="0" aria-label="3D 星球。方向鍵旋轉，Enter 操作中央格位。"></canvas>
+        <button class="cloud-button" id="cloud" title="降雨並收集星塵" aria-label="點擊雲朵降雨">☁</button>
+        <div class="orbit-tools" id="orbit-tools" hidden>
+          <button class="ghost-button" id="ghost" aria-label="打開幽靈商店" aria-haspopup="dialog" aria-controls="shop-dialog"><span class="little-ghost" aria-hidden="true"><i></i><i></i><span></span></span><b id="new-stock" aria-hidden="true" hidden>!</b></button>
+          <button class="book-button" id="book" aria-label="打開星球圖鑑" aria-haspopup="dialog" aria-controls="book-dialog"><span class="book-icon" aria-hidden="true">✦</span><span>圖鑑</span></button>
+          <button class="quest-button" id="quests" aria-label="打開人類委託" aria-haspopup="dialog" aria-controls="quest-dialog"><span class="person-icon" aria-hidden="true"></span><span>委託</span><b id="quest-count" class="tab-count" aria-hidden="true" hidden></b></button>
+        </div>
+        <div class="habitat-preview" id="habitat-preview" hidden><strong id="habitat-name"></strong><span id="habitat-progress"></span></div>
+        <div class="view-footer"><span id="tile-help">拖曳旋轉 · 點擊放置</span><div><button id="factory-overview" aria-haspopup="dialog" aria-controls="overview-dialog" hidden>工廠總覽</button><button id="spin" aria-pressed="false">自轉</button><button id="speed">1×</button></div></div>
+      </div>
+      <div class="metrics" id="metrics"></div>
+      <section class="panel food-panel" id="food-panel" aria-label="糧食供需"></section>
+      <section class="panel era-panel" id="era-panel" aria-labelledby="era-goal-title"></section>
+    </section>
+    <aside class="panel tool-panel">
+      <div class="panel-content" id="panel-content"></div>
+      <div class="play-info"><span id="clock"></span><span id="save-status"></span></div>
+    </aside>
+  </main>
+  <dialog id="dialog"><div id="dialog-content"></div></dialog>
+  <dialog id="animal-dialog" class="animal-dialog" aria-labelledby="animal-name" aria-describedby="animal-description">
+    <header class="market-header">
+      <span class="animal-icon" id="animal-icon" aria-hidden="true"></span>
+      <div><h2 id="animal-name"></h2><small id="animal-habitat"></small></div>
+      <button id="close-animal" type="button" aria-label="關閉動物詳情" autofocus>×</button>
+    </header>
+    <p id="animal-description"></p>
+    <p class="animal-location" id="animal-location" hidden></p>
+  </dialog>
+  <dialog id="overview-dialog" class="overview-dialog" aria-labelledby="overview-title">
+    <header class="market-header">
+      <div class="market-icon" aria-hidden="true">🏭</div>
+      <div><h2 id="overview-title">工廠總覽</h2><small id="overview-count"></small></div>
+      <button id="close-overview" type="button" aria-label="關閉工廠總覽" autofocus>×</button>
+    </header>
+    <nav class="overview-order" aria-label="工廠排序方式">
+      <button data-factory-sort="carbon" aria-pressed="true">依碳排量</button>
+      <button data-factory-sort="ocean" aria-pressed="false">依海洋影響</button>
+    </nav>
+    <div class="overview-items" id="overview-items"></div>
+  </dialog>
+  <dialog id="factory-dialog" class="factory-dialog" aria-labelledby="factory-title">
+    <header class="market-header">
+      <div class="market-icon" id="factory-icon" aria-hidden="true"></div>
+      <div><h2 id="factory-title">工廠詳情</h2><small id="factory-kind"></small></div>
+      <button id="close-factory" type="button" aria-label="關閉工廠詳情" autofocus>×</button>
+    </header>
+    <dl class="factory-stats">
+      <div><dt>碳排量</dt><dd><strong id="factory-emissions"></strong><small id="factory-carbon-note"></small></dd></div>
+      <div><dt>對海洋健康度的直接影響</dt><dd><strong id="factory-ocean"></strong><small id="factory-ocean-note"></small></dd></div>
+    </dl>
+    <section class="factory-preview" aria-labelledby="factory-preview-title">
+      <h3 id="factory-preview-title">綠能藍圖轉型預覽</h3>
+      <p id="factory-upgrade"></p>
+      <small id="factory-upgrade-note"></small>
+    </section>
+    <div class="dialog-actions factory-actions">
+      <button id="back-overview" type="button" hidden>返回總覽</button><small id="factory-blueprints"></small><button id="apply-factory-blueprint" class="primary" type="button">開始轉型問答</button>
+    </div>
+    <form id="factory-quiz" class="factory-quiz" hidden>
+      <h3 id="quiz-title" tabindex="-1">轉型問答</h3>
+      <p>每題選一個答案。可參考這座工廠的數值與轉型預覽，全數答對後會使用 1 張綠能藍圖。</p>
+      <div id="quiz-questions"></div>
+      <p id="quiz-result" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-factory-quiz" type="button">返回工廠詳情</button>
+        <button class="primary" type="submit">檢查答案並轉型</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="shop-dialog" class="market-dialog" aria-labelledby="shop-title">
+    <header class="market-header">
+      <div class="market-icon" aria-hidden="true">👻</div>
+      <div><h2 id="shop-title">幽靈商店</h2><small>星塵旅人・咕嚕</small></div>
+      <button id="close-shop" type="button" aria-label="關閉幽靈商店" autofocus>×</button>
+    </header>
+    <p class="quote" id="shop-quote"></p>
+    <div class="market-meta"><b id="shop-stars"></b><span id="shop-countdown"></span></div>
+    <div id="shop-items" class="market-items"></div>
+    <p id="shop-result" class="market-result" role="status"></p>
+  </dialog>
+  <dialog id="book-dialog" class="journal-dialog" aria-labelledby="book-title">
+    <header class="journal-header">
+      <span class="book-icon" aria-hidden="true">✦</span>
+      <div><h2 id="book-title">星球圖鑑</h2><p id="book-world"></p></div>
+      <button id="close-book" type="button" aria-label="關閉星球圖鑑" autofocus>×</button>
+    </header>
+    <nav class="journal-tabs" aria-label="圖鑑分類">
+      <button data-book-tab="species" aria-pressed="true">物種</button>
+      <button data-book-tab="terrain" aria-pressed="false">地貌與組合</button>
+      <button data-book-tab="eras" aria-pressed="false">文明時代</button>
+    </nav>
+    <div class="journal-content" id="book-content"></div>
+    <footer class="journal-summary" id="book-summary"></footer>
+  </dialog>
+  <dialog id="quest-dialog" class="journal-dialog quest-dialog" aria-labelledby="quest-title">
+    <header class="journal-header">
+      <span class="person-icon" aria-hidden="true"></span>
+      <div><h2 id="quest-title">人類委託</h2><p id="quest-world"></p></div>
+      <button id="close-quests" type="button" aria-label="關閉人類委託" autofocus>×</button>
+    </header>
+    <nav class="journal-tabs" aria-label="委託篩選">
+      <button data-quest-filter="all" aria-pressed="true">全部</button>
+      <button data-quest-filter="complete" aria-pressed="false">已完成</button>
+      <button data-quest-filter="active" aria-pressed="false">未完成</button>
+    </nav>
+    <div class="journal-content" id="quest-content"></div>
+    <footer class="journal-summary" id="quest-summary" role="status"></footer>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
