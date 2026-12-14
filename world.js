@@ -48,15 +48,16 @@ globalThis.Workshop = (() => {
   };
   const FACTORIES = {
     coal: {science:840, emissions:4.15, oceanPenalty:5.3},
-    plastic: {science:840, emissions:3.15, oceanPenalty:6.1, upgrade:'recycle', preferWater:true},
-    steel: {science:840, emissions:3.75, oceanPenalty:4.9, upgrade:'electricSteel'},
-    textile: {science:920, emissions:2.35, oceanPenalty:5.2, upgrade:'fiberLoop', preferWater:true},
+    plastic: {science:880, emissions:3.15, oceanPenalty:6.1, upgrade:'recycle', preferWater:true},
+    steel: {science:920, emissions:3.75, oceanPenalty:4.9, upgrade:'electricSteel'},
+    textile: {science:960, emissions:2.35, oceanPenalty:5.2, upgrade:'fiberLoop', preferWater:true},
     cement: {science:1000, emissions:2.9, oceanPenalty:4.6, upgrade:'materialLoop'},
     chemical: {science:1090, emissions:3.35, oceanPenalty:7, upgrade:'recycle', preferWater:true},
     refinery: {science:1250, emissions:4.05, oceanPenalty:6.6, preferWater:true},
     electronics: {science:1340, emissions:2.75, oceanPenalty:4.8, upgrade:'electronicsLoop'}
   };
   const RELOCATION_TIME=30;
+  const FACTORY_BUILD_GAP=30;
   const CARBON_RATE=.036;
   const WARMING_PER_CARBON=.09;
   const SHORE_POLLUTION=2.2;
@@ -214,7 +215,7 @@ globalThis.Workshop = (() => {
       stock:{egg:1,water:1}, stars:18, health:100, carbon:0, population:0, science:0, era:0, foodStock:0,
       elapsed:0, realTime:0, lowest:100, speed:1, planet:false, ocean:false, active:'egg',
       species:[], discoveries:[], quests:[], crafted:{}, effects:{}, unlockedTerrain:{}, perks:{...perks}, result:null,
-      rotation:[.29,-.20], factories:{}, factoryQuizHistory:{}, questPosted:[], questTime:{}, relocations:{},
+      rotation:[.29,-.20], factories:{}, nextFactoryAt:0, factoryQuizHistory:{}, questPosted:[], questTime:{}, relocations:{},
       market:{stock:{}, nextDelivery:0, revision:0, seenRevision:0, seenProducts:0}
     };
   }
@@ -672,10 +673,11 @@ globalThis.Workshop = (() => {
     return incoming;
   }
   function buildFactories(s){
-    const built=[],returned=[];
+    let built=null;
+    const returned=[];
     for(const [type,factory] of Object.entries(FACTORIES)){
       const deadline=s.relocations[type];
-      if(deadline?s.elapsed<deadline:s.factories[type]||s.science<factory.science)continue;
+      if(deadline ? s.elapsed<deadline : s.factories[type]||s.science<factory.science||s.elapsed<s.nextFactoryAt)continue;
       let target=null,best=-Infinity;
       s.tiles.forEach((tile,i)=>{
         if(tile.building)return;
@@ -697,7 +699,10 @@ globalThis.Workshop = (() => {
         s.stock[type]=Math.max(0,(s.stock[type]||0)-1);
         if(s.active===type&&!s.stock[type])s.active='shovel';
         returned.push(OBJECTS[type][0]);
-      }else built.push(OBJECTS[type][0]);
+      }else{
+        built=OBJECTS[type][0];
+        s.nextFactoryAt=s.elapsed+FACTORY_BUILD_GAP;
+      }
     }
     return {built,returned};
   }
@@ -736,7 +741,7 @@ globalThis.Workshop = (() => {
     }
     if(s.era>=5){
       const {built,returned}=buildFactories(s);
-      if(built.length)messages.push('居民已在球面建成'+built.join('與')+'，工廠開始排放。');
+      if(built)messages.push('居民已在球面建成'+built+'，工廠開始排放。');
       if(returned.length)messages.push('改放時間已過，居民已重新建好'+returned.join('與')+'。');
     }
     CRAFT.forEach(([era,time,item,amount],i)=>{

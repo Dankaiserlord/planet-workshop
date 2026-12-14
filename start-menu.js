@@ -802,11 +802,11 @@
     realCarry+=delta;
     carry+=delta*state.speed;
     if(carry<.5)return;
-    const before=state.era,revision=state.market.revision;
+    const before=state.era,revision=state.market.revision,nextFactoryAt=state.nextFactoryAt;
     const messages=W.tick(state,carry,realCarry);carry=0;realCarry=0;
     const newQuests=announceQuests(messages);
     if(state.era!==before&&!newQuests)chime('era');
-    if(state.era!==before||newQuests||revision!==state.market.revision)save();
+    if(state.era!==before||newQuests||revision!==state.market.revision||nextFactoryAt!==state.nextFactoryAt)save();
     if(state.result){save();ending();}
     if(now-lastSave>=60000)save();
     render();
