@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="start-menu.css">
   <script defer src="world.js"></script>
   <script defer src="globe.js"></script>
+  <script defer src="account.js"></script>
   <script defer src="start-menu.js"></script>
 </head>
 <body>
@@ -24,7 +25,27 @@
         <div class="eyebrow">✧　種下一個宇宙</div>
         <h1>星球<span>製造坊</span></h1>
         <p class="lede">從一顆星球蛋開始，種下森林、引入海洋，<br class="wide">看著小小的文明在你的掌心發芽。</p>
-        <div class="menu">
+        <div id="account-pane">
+          <div class="menu" id="account-options">
+            <button class="choice primary" id="account-login" type="button"><span class="menu-icon">✦</span><span><b>登入</b><small>繼續你的雲端星球</small></span></button>
+            <button class="choice" id="account-register" type="button"><span class="menu-icon">＋</span><span><b>註冊新帳號</b><small>跨裝置同步遊玩紀錄</small></span></button>
+            <button class="choice" id="account-guest" type="button"><span class="menu-icon">◷</span><span><b>訪客</b><small>直接遊玩，紀錄只存於此裝置</small></span></button>
+          </div>
+          <form id="account-form" class="account-form" hidden>
+            <h2 id="account-form-title">登入</h2>
+            <label for="account-user">帳號</label>
+            <input id="account-user" name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" placeholder="3～24 個英數字或底線" required>
+            <label for="account-password">密碼</label>
+            <input id="account-password" name="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required>
+            <label id="account-confirm-label" for="account-confirm" hidden>確認密碼
+              <input id="account-confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password">
+            </label>
+            <div class="dialog-actions"><button type="button" id="account-back">返回</button><button type="submit" class="primary" id="account-submit">登入</button></div>
+          </form>
+          <p id="account-message" role="status" class="account-message"></p>
+        </div>
+        <div class="account-bar" id="account-bar" hidden><span id="account-name"></span><small id="account-status" role="status"></small><button id="account-resolve" type="button" hidden>處理同步衝突</button><button id="account-exit" type="button">登出</button></div>
+        <div class="menu" id="start-choices" hidden>
           <button class="choice primary" data-action="new"><span class="menu-icon">✦</span><span><b>新遊戲</b><small>為你的星球命名，開始創世</small></span><span class="menu-end" aria-hidden="true">＋</span></button>
           <button class="choice" data-action="continue"><span class="menu-icon">◷</span><span><b>繼續遊戲</b><small>回到已儲存的星球</small></span><span class="menu-end" aria-hidden="true">◌</span></button>
           <button class="choice" data-action="settings"><span class="menu-icon">⚙</span><span><b>設定</b><small>背景音樂、操作音效與亮暗色</small></span><span class="menu-end" aria-hidden="true">⋯</span></button>

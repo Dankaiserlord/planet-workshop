@@ -76,6 +76,16 @@ canvas:active { cursor: grabbing; }
 .world-heading { position: absolute; z-index: 2; top: 1rem; left: 1.15rem; pointer-events: none; max-width: 80%; }
 .world-heading h1 { margin: .18rem 0; font-size: clamp(1.25rem,2.7vw,2rem); overflow-wrap: anywhere; }
 .world-heading p { margin: .2rem 0; color: var(--muted); font-size: .85rem; }
+.account-form { display: grid; gap: .5rem; margin: 1.25rem 0 0; max-width: 390px; }
+.account-form h2 { margin: 0 0 .35rem; font-size: 1.35rem; }
+.account-form input { display: block; width: 100%; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--ink); font: inherit; }
+.account-form label { font-size: .9rem; }
+.account-form label input { margin-top: .45rem; }
+.account-form .dialog-actions { margin-top: .5rem; }
+.account-message { color: var(--gold); font-size: .9rem; min-height: 1.4em; margin: .65rem 0; }
+.account-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .9rem 0; font-size: .9rem; }
+.account-bar small { flex-basis: 100%; color: var(--muted); }
+.account-bar button { padding: .35rem .55rem; margin-left: auto; font-size: .8rem; }
 .advance-era { pointer-events: auto; display: flex; align-items: center; gap: .6rem; margin-top: .65rem; }
 .advance-era small { font-size: .76rem; font-weight: 500; }
 .cloud-button,.ghost-button,.book-button,.quest-button { display: grid; place-items: center; border: 0; background: transparent; padding: 0; }

@@ -8,10 +8,12 @@
   const memory={};
   const escape = value => String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const read=(key,fallback)=>{
+    if(Account.active&&Account.owns(key))return Account.read(key,fallback);
     try{return JSON.parse(localStorage.getItem(key))??memory[key]??fallback;}
     catch{return memory[key]??fallback;}
   };
   function write(key,value){
+    if(Account.active&&Account.owns(key))return Account.write(key,value);
     memory[key]=JSON.parse(JSON.stringify(value));
     try{localStorage.setItem(key,JSON.stringify(value));return true;}
     catch{return false;}
@@ -106,9 +108,12 @@
     }
     db[slotId]={name:state.name,data:state,updated:Date.now()};
     const ok=write(SLOT_KEY,db);
-    savedLabel=ok?'已儲存':'暫存於本次頁面';
+    savedLabel=Account.active?Account.label:ok?'已儲存':'暫存於本次頁面';
     $('save-status').textContent=savedLabel;lastSave=performance.now();
-    if(manual)notify(ok?'已儲存「'+state.name+'」。':'瀏覽器未允許寫入存檔，目前只能暫存。');
+    if(manual&&Account.active){
+      notify('正在同步「'+state.name+'」。');
+      Account.flush().then(synced=>notify(synced?'已同步至雲端。':Account.label));
+    }else if(manual)notify(ok?'已儲存「'+state.name+'」。':'瀏覽器未允許寫入存檔，目前只能暫存。');
   }
   function newId(){
     return 'planet-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
@@ -214,6 +219,7 @@
     save();state=null;slotId=null;mode='';panelMarkup='';
     $('game').hidden=true;$('top-actions').hidden=true;
     $('home').hidden=false;$('top-note').hidden=false;
+    if(Account.active){Account.refreshStatus();Account.flush();}
     if(shopDialog.open)shopDialog.close();
     if(bookDialog.open)bookDialog.close();
     if(questDialog.open)questDialog.close();
@@ -417,7 +423,7 @@
       state.active==='shovel'?' · 點擊建物收回':W.isAnimalEgg(state.active)?' · 指向地貌預覽':' · 拖曳旋轉';
     $('tile-help').textContent=(active?'已選「'+active+'」':'互動模式')+hint;
     $('clock').textContent=timeText(state.realTime);
-    $('save-status').textContent=savedLabel;
+    $('save-status').textContent=Account.active?Account.label:savedLabel;
     stats.innerHTML=metric('✦ 星塵',Math.floor(state.stars).toLocaleString('zh-TW'))+
       metric('生命力',Math.ceil(state.health)+'%',state.health,state.health<40)+
       metric('升溫','+'+m.temperature.toFixed(1)+'°C',m.temperature*12,true)+
@@ -807,9 +813,9 @@
     const reward=W.cloud(state);
     if(reward){notify('星光雨落下。✦ +'+reward);chime('place');render();save();}
   });
-  window.addEventListener('pagehide',()=>save());
+  window.addEventListener('pagehide',()=>{save();if(Account.active)Account.flush(true);});
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden)save();
+    if(document.hidden){save();if(Account.active)Account.flush(true);}
     last=performance.now();carry=0;realCarry=0;
   });
   setInterval(()=>{
