@@ -454,11 +454,22 @@ globalThis.Workshop = (() => {
     m.progress=Math.round(m.goals.filter(Boolean).length*100/m.goals.length);
     return m;
   }
-  function research(s){
+  function research(s,m){
     if(s.result==='win'||s.era===ERAS.length-1)return {percent:100,nextEra:null,peopleNeeded:0};
+    if(s.era===0){
+      const ready=s.planet&&s.ocean&&(m||model(s)).land>=3;
+      return {percent:ready?100:0,nextEra:1,peopleNeeded:0,ready:ready&&!s.result};
+    }
     const start=RESEARCH_MILESTONES[s.era],end=RESEARCH_MILESTONES[s.era+1];
-    const percent=s.era===0?0:clamp(Math.floor(100*(s.science-start)/(end-start)),0,100);
-    return {percent,nextEra:s.era===0?2:s.era+1,peopleNeeded:Math.max(0,5-Math.floor(s.population))};
+    const percent=clamp(Math.floor(100*(s.science-start)/(end-start)),0,100);
+    const peopleNeeded=Math.max(0,5-Math.floor(s.population));
+    return {percent,nextEra:s.era+1,peopleNeeded,ready:!s.result&&!peopleNeeded&&s.science>=end};
+  }
+  function gainResearch(s,amount){
+    const limit=RESEARCH_MILESTONES[s.era+1]??Infinity;
+    const gained=Math.min(amount,Math.max(0,limit-s.science));
+    s.science+=gained;
+    return gained;
   }
   function eraGoals(s,m,progress=research(s)){
     const goal=(label,done,detail='')=>({label,done,detail});
@@ -517,12 +528,13 @@ globalThis.Workshop = (() => {
     if(item.startsWith('terrain:'))s.unlockedTerrain[item.slice(8)]=true;
     else s.stock[item]=(s.stock[item]||0)+count;
   }
-  function visit(s) {
-    const m=model(s);
-    if(s.era===0&&s.planet&&s.ocean&&m.land>=3){
-      s.era=1;discover(s,'era:1');restock(s);return true;
-    }
-    return false;
+  function advanceEra(s) {
+    const progress=research(s);
+    if(!progress.ready)return false;
+    s.era=progress.nextEra;
+    discover(s,'era:'+s.era);
+    if(s.era===1)restock(s);
+    return true;
   }
   function products(s){
     return Object.entries(SHOP).filter(([id,product])=>
@@ -537,7 +549,7 @@ globalThis.Workshop = (() => {
   }
   function applyConsumable(s,id){
     if(id==='potion'){s.effects.grow=Math.max(s.effects.grow||0,120);s.health=clamp(s.health+8,0,100);}
-    else if(id==='insight'||id==='axe'){s.science+=id==='insight'?34:development(s.era).research;}
+    else if(id==='insight'||id==='axe'){gainResearch(s,id==='insight'?34:development(s.era).research);}
     else if(id==='rain'){s.carbon=Math.max(0,s.carbon-33);s.health=Math.min(100,s.health+21);s.effects.rain=20;}
     else if(id==='capture')s.effects.capture=(s.effects.capture||0)+120;
   }
@@ -591,7 +603,11 @@ globalThis.Workshop = (() => {
     }
     if(tool==='inspect'){
       if(s.effects.interact>0)return ['星光正在聚集，等一下再試。',false];
-      if(tile.resident){s.stars+=1;s.science+=3;s.effects.interact=1;return ['居民揮手了！✦ +1 · 研發 +3',true];}
+      if(tile.resident){
+        s.stars+=1;s.effects.interact=1;
+        const gained=gainResearch(s,3);
+        return ['居民揮手了！✦ +1'+(gained?' · 研發 +'+Number(gained.toFixed(2)):''),true];
+      }
       if(tile.animal!=null)return interactAnimal(s,i);
       if(tile.building)return [itemView(s,tile.building)[0]+' · '+(flooded(s,tile)?'暫時淹水':'運作中'),false];
       return [LAND[tile.land][0],false];
@@ -638,7 +654,7 @@ globalThis.Workshop = (() => {
     if(!s.planet||s.result||s.effects.cloud>0)return 0;
     const reward=cloudReward(s);
     s.effects.cloud=8;s.effects.rain=7;s.stars+=reward;
-    if(s.era>=2)s.science+=model(s).farms?2:0;
+    if(s.era>=2&&model(s).farms)gainResearch(s,2);
     s.carbon=Math.max(0,s.carbon-.65);
     return reward;
   }
@@ -723,18 +739,12 @@ globalThis.Workshop = (() => {
     if(s.population){
       s.foodStock=Math.max(0,s.foodStock+(m.foodSupply-m.foodDemand)*dt/60);
       const hungry=m.foodDeficit&&s.foodStock===0;
-      s.science+=dt*(1+Math.min(.13,(m.food+m.huts)*.013))*(hungry?.85:1);
+      gainResearch(s,dt*(1+Math.min(.13,(m.food+m.huts)*.013))*(hungry?.85:1));
       const housingCapacity=4+m.huts*development(s.era).homes+m.food*3;
       const foodCapacity=Math.max(4,m.foodSupported);
       const capacity=Math.min(housingCapacity,foodCapacity);
       s.population+=Math.min(Math.max(0,capacity-s.population),dt*(.046+m.food*.004)*(hungry?.45:1));
     }
-    let next=s.era;
-    if(s.population>=5&&s.science>=RESEARCH_MILESTONES[2]){
-      next=Math.max(next,2);
-      while(next<ERAS.length-1&&s.science>=RESEARCH_MILESTONES[next+1])next++;
-    }
-    if(next>s.era){s.era=next;discover(s,'era:'+next);messages.push('文明進入'+ERAS[next]+'！');}
     if(s.era>=2&&!s.crafted['tool:'+s.era]){
       s.crafted['tool:'+s.era]=true;give(s,'axe');
       messages.push('居民送來了'+itemView(s,'axe')[0]+'，已放入道具欄。');
@@ -771,5 +781,5 @@ globalThis.Workshop = (() => {
     else if(s.era>=7&&updated.goals.every(Boolean))s.result='win';
     return messages;
   }
-  return {COLS,ROWS,ERAS,PLANET_EGGS,LAND,SPECIAL_LANDS,OBJECTS,FACTORY_COUNT,COMBOS,SPECIES,SPECIES_HABITATS,JOURNAL_NOTES,ITEMS,CONSUMABLES,SHOP,QUESTS,clamp,neighbors,fresh,restore,drawPlanetEgg,model,research,eraGoals,populationGoal,buildingGoals,development,itemView,flooded,dirty,factoryInfo,factoryOverview,beginFactoryQuiz,checkFactoryQuiz,cancelFactoryQuiz,convertFactory,terrainUnlocked,visit,products,stockLeft,shop,useItem,place,isAnimalEgg,speciesInfo,habitatProgress,interactAnimal,cloudReward,cloud,claim,questReady,postQuests,tick};
+  return {COLS,ROWS,ERAS,PLANET_EGGS,LAND,SPECIAL_LANDS,OBJECTS,FACTORY_COUNT,COMBOS,SPECIES,SPECIES_HABITATS,JOURNAL_NOTES,ITEMS,CONSUMABLES,SHOP,QUESTS,clamp,neighbors,fresh,restore,drawPlanetEgg,model,research,eraGoals,populationGoal,buildingGoals,development,itemView,flooded,dirty,factoryInfo,factoryOverview,beginFactoryQuiz,checkFactoryQuiz,cancelFactoryQuiz,convertFactory,terrainUnlocked,advanceEra,products,stockLeft,shop,useItem,place,isAnimalEgg,speciesInfo,habitatProgress,interactAnimal,cloudReward,cloud,claim,questReady,postQuests,tick};
 })();

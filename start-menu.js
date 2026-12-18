@@ -186,9 +186,6 @@
     notify(message+(found.length?' · 發現 '+found.map(({name})=>name).join('、'):''));
     if(!changed)return;
     chime('place');
-    if(W.visit(state)){
-      chime('era');notify('幽靈旅人咕嚕來了！點擊球旁的咕嚕可以交易。');
-    }
     save();render();
   }
   function enter(id,data,name,create=false){
@@ -329,8 +326,9 @@
     if(messages.length)notify(messages.join(' '));
     return incoming.length>0;
   }
-  function objective(m){
+  function objective(m,progress){
     if(state.result)return state.result==='win'?'綠色都市已完成':'星球已化為星塵';
+    if(progress.ready)return '已達成晉升條件，可繼續經營當期星球。';
     if(!state.planet)return '點擊星球蛋，孵化你的第一顆星球。';
     if(!state.ocean)return '使用海洋水壺，為星球注入第一片海。';
     if(state.era===0)return '放置陸地 '+Math.min(3,m.land)+'/3 格，呼喚幽靈旅人。';
@@ -354,10 +352,11 @@
       '<li class="goal '+(done?'done':'')+'"><span class="goal-mark" role="img" aria-label="'+(done?'已完成':'待完成')+'">'+(done?'✓':'○')+
       '</span><b>'+label+'</b>'+(detail?'<span class="goal-detail">'+detail+'</span>':'')+'</li>').join('')+'</ul>';
   }
-  function renderEra(m){
-    const research=W.research(state);
+  function renderEra(m,research){
     let detail='迎接第一批居民後開始研發。';
     if(research.nextEra===null)detail='已完成所有文明時代的研發。';
+    else if(research.ready)detail='已準備好進入'+W.ERAS[research.nextEra]+'。點擊「繼續前進」即可晉升。';
+    else if(state.era===0)detail='完成創世準備後，即可進入生命萌芽。';
     else if(state.population>0){
       detail='下一時代 · '+W.ERAS[research.nextEra];
       if(research.peopleNeeded)detail+=' · 晉升還需要 '+research.peopleNeeded+' 位居民';
@@ -394,8 +393,11 @@
   function render(){
     if(!state)return;
     const m=W.model(state), stats=$('metrics');
+    const progress=W.research(state,m);
+    $('advance-era').hidden=!progress.ready;
+    if(progress.ready)$('advance-era-name').textContent=W.ERAS[progress.nextEra];
     $('era').textContent=W.ERAS[state.era];
-    $('objective').textContent=objective(m);
+    $('objective').textContent=objective(m,progress);
     $('viewport').style.setProperty('--heat',String(Math.min(1,state.carbon/100)));
     $('speed').textContent=state.speed+'×';$('speed').title='切換遊戲倍速';
     $('factory-overview').hidden=state.era<5;
@@ -427,7 +429,7 @@
       '<div><dt>需求 / 遊戲分鐘</dt><dd>'+m.foodDemand.toFixed(1)+'</dd></div></dl>'+
       (m.foodDeficit?'<p>'+(state.foodStock>0?'產出低於需求，居民正消耗庫存。':'糧食短缺，人口成長受限，研究也會放緩。')+'</p>':
         state.population>0?'<small>目前產出可供養 '+Math.floor(m.foodSupported)+' 位居民。</small>':'');
-    renderEra(m);
+    renderEra(m,progress);
     if(bookDialog.open)renderBook(m);
     if(questDialog.open)renderQuests(m);
     if(factoryDialog.open)renderFactory();
@@ -775,6 +777,12 @@
     if(mode==='delete'){event.preventDefault();slotDialog();}
   });
   $('home-button').addEventListener('click',leave);
+  $('advance-era').addEventListener('click',()=>{
+    if(!state||!W.advanceEra(state))return;
+    const message=state.era===1?'幽靈旅人咕嚕來了！點擊球旁的咕嚕可以交易。':'文明進入'+W.ERAS[state.era]+'！';
+    if(!announceQuests([message]))chime('era');
+    save();render();
+  });
   $('save').addEventListener('click',()=>save(true));
   $('speed').addEventListener('click',()=>{state.speed=state.speed%3+1;render();save();});
   $('spin').addEventListener('click',()=>{
